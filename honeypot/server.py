@@ -1,5 +1,3 @@
-"""Asyncio Modbus TCP honeypot server with structured JSON logging."""
-
 import asyncio
 import json
 import logging
@@ -18,8 +16,6 @@ def utc_now():
 
 
 class EventLog:
-    """Append-only JSON Lines log, one event per line."""
-
     def __init__(self, path):
         self.path = path
 

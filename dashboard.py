@@ -1,9 +1,5 @@
 #!/usr/bin/env python3
-"""Build a self-contained HTML dashboard from the honeypot event log.
-
-Example:
-    python dashboard.py --log logs/events.jsonl --out dashboard.html
-"""
+"""Builds dashboard.html from the event log."""
 
 import argparse
 import html

@@ -1,8 +1,4 @@
-"""Rule-based detection of attacker behavior against the simulated BMS.
-
-Each rule maps to a technique in the MITRE ATT&CK for ICS matrix so alerts
-can be explained in the language defenders already use.
-"""
+"""Detection rules, mapped to MITRE ATT&CK for ICS."""
 
 import time
 from collections import defaultdict, deque
@@ -56,14 +52,15 @@ RULES = {
 
 
 class Detector:
+    # normal BMS polling is slow and steady, 30 requests in 10s looks like a tool or a flood
     def __init__(self, rate_window=10, rate_threshold=30, scan_threshold=5, clock=time.time):
         self.rate_window = rate_window
         self.rate_threshold = rate_threshold
         self.scan_threshold = scan_threshold
         self.clock = clock
-        self._requests = defaultdict(deque)       # src_ip -> timestamps
-        self._address_errors = defaultdict(int)   # src_ip -> illegal address count
-        self._fired_once = defaultdict(set)       # src_ip -> rules that fire once per source
+        self._requests = defaultdict(deque)  # src_ip -> timestamps
+        self._address_errors = defaultdict(int)
+        self._fired_once = defaultdict(set)
 
     def _alert(self, rule, detail):
         meta = RULES[rule]
@@ -77,17 +74,15 @@ class Detector:
         return True
 
     def inspect(self, src, details):
-        """Return a list of alerts for one request from `src`."""
         alerts = []
         fc = details.get("function")
         now = self.clock()
 
-        # A decoy has no legitimate users, so the first request from any source is suspicious
+        # nobody should be talking to a decoy, so even the first request is an alert
         if self._once(src, "DECOY_CONTACT"):
             alerts.append(self._alert("DECOY_CONTACT",
                           "no legitimate system should talk to this device"))
 
-        # Rate of requests from this source
         window = self._requests[src]
         window.append(now)
         while window and now - window[0] > self.rate_window:
@@ -113,6 +108,7 @@ class Detector:
 
         for w in details.get("writes", []):
             change = f"{w['name']}: {w['old_text']} -> {w['new_text']}"
+            # fire alarm and damper changes can put people at risk, so any value is critical
             if w.get("safety"):
                 alerts.append(self._alert("SAFETY_SYSTEM_TAMPERING", change))
             elif (w.get("safe_min") is not None and not w["safe_min"] <= w["new"] <= w["safe_max"]):

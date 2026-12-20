@@ -1,8 +1,4 @@
-"""Minimal Modbus TCP protocol helpers (framing, parsing, building).
-
-Implemented from the Modbus Application Protocol specification with the
-Python standard library only, so every byte an attacker sends can be logged.
-"""
+"""Modbus TCP framing and request builders."""
 
 import struct
 
@@ -29,7 +25,6 @@ READ_FUNCTIONS = {1, 2, 3, 4}
 WRITE_FUNCTIONS = {5, 6, 15, 16, 22, 23}
 RECON_FUNCTIONS = {17, 43}
 
-# Exception codes
 ILLEGAL_FUNCTION = 0x01
 ILLEGAL_DATA_ADDRESS = 0x02
 ILLEGAL_DATA_VALUE = 0x03
@@ -41,7 +36,7 @@ EXCEPTION_NAMES = {
 
 
 class FrameError(ValueError):
-    """Raised when bytes on the wire are not a valid Modbus TCP frame."""
+    pass
 
 
 def function_name(code):
@@ -49,11 +44,7 @@ def function_name(code):
 
 
 def split_frames(buffer):
-    """Split a byte buffer into complete frames.
-
-    Returns (frames, remaining_bytes). Each frame is (transaction_id, unit_id, pdu).
-    Raises FrameError for data that cannot be Modbus TCP (wrong protocol id or length).
-    """
+    """Returns (frames, leftover bytes). Each frame is (transaction_id, unit_id, pdu)."""
     frames = []
     while len(buffer) >= MBAP_HEADER.size:
         tid, pid, length, unit = MBAP_HEADER.unpack_from(buffer)
@@ -79,7 +70,7 @@ def exception_pdu(function_code, exception_code):
 
 
 def pack_bits(bits):
-    """Pack a list of booleans into Modbus bit bytes (LSB first)."""
+    # Modbus sends the lowest bit first
     out = bytearray((len(bits) + 7) // 8)
     for i, bit in enumerate(bits):
         if bit:
@@ -91,9 +82,7 @@ def unpack_bits(data, count):
     return [bool(data[i // 8] >> (i % 8) & 1) for i in range(count)]
 
 
-# ---------------------------------------------------------------------------
-# Client-side request builders (used by the attack simulator and tests)
-# ---------------------------------------------------------------------------
+# request builders, used by the simulator and the tests
 
 def read_request(function_code, address, count):
     return struct.pack(">BHH", function_code, address, count)

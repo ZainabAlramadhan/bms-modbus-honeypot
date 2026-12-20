@@ -1,9 +1,4 @@
-"""Simulated BMS building controller that answers Modbus requests.
-
-The device keeps realistic state: live sensor readings drift over time and
-writes from an attacker really change the values they read back afterwards,
-so the honeypot behaves like a real controller instead of a static responder.
-"""
+"""Simulated BMS controller."""
 
 import json
 import random
@@ -26,7 +21,6 @@ class Point:
         self.safety = spec.get("safety", False)
 
     def describe(self, raw):
-        """Human readable value, e.g. 45.0 C."""
         if isinstance(raw, bool):
             return "ON" if raw else "OFF"
         shown = raw / self.scale if self.scale != 1 else raw
@@ -53,9 +47,8 @@ class BMSDevice:
     def point(self, table, address):
         return self.tables[table].get(address)
 
-    # ------------------------------------------------------------------
     def _drift(self):
-        """Let sensor readings move a little, like a real building."""
+        # if the readings never changed, an attacker could tell this is a fake device
         for p in self.tables["input"].values():
             if p.jitter:
                 p.value = p.base + self.rng.randint(-p.jitter, p.jitter)
@@ -71,13 +64,8 @@ class BMSDevice:
             values.append(points[a].value)
         return values, None
 
-    # ------------------------------------------------------------------
     def handle(self, pdu):
-        """Process one request PDU.
-
-        Returns (response_pdu, details) where details describes the request
-        for logging: function, address, count, written values, exception.
-        """
+        """Returns (response_pdu, details); details goes to the detector and the log."""
         if not pdu:
             return modbus.exception_pdu(0, modbus.ILLEGAL_FUNCTION), {"function": 0, "exception": modbus.ILLEGAL_FUNCTION}
 
@@ -156,7 +144,6 @@ class BMSDevice:
 
         return self._exception(fc, modbus.ILLEGAL_FUNCTION, details)
 
-    # ------------------------------------------------------------------
     def _exception(self, fc, code, details):
         details["exception"] = code
         details["exception_name"] = modbus.EXCEPTION_NAMES.get(code, str(code))

@@ -1,10 +1,4 @@
 #!/usr/bin/env python3
-"""Start the BMS Modbus honeypot.
-
-Example:
-    python run_honeypot.py --port 5020 --log logs/events.jsonl
-"""
-
 import argparse
 import asyncio
 import logging
